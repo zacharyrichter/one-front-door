@@ -21,13 +21,14 @@ browser ─▶ Traefik (allow-list: internal networks only)
 4. **Tokens are short and clients are confidential.** Access tokens last five minutes, authorization codes one minute, and every redirect address is an exact match.
 5. **MFA is a deliberate choice for this scope.** The stack serves internal apps only, and the household would be deterred by it, so enrolment is optional. If the stack were reachable from the internet, it would be required.
 6. **There is no standing admin password.** The built-in admin account is disabled. Recovery goes through a shell on the host, which already requires an SSH certificate.
-7. **The provider sends no alerts by design.** Mail is configured for password resets only.
+7. **The provider sends no alerts by design.** Mail is configured for password resets and email verification only.
+8. **A verified email means a proven address.** Users can't change their own email, and the `email_verified` claim is true only for the exact address the user proved through a one-time link. Change the address and it reads as unverified again.
 
 ## What's here
 
 | Path | What it is |
 |---|---|
-| [`docs/design.md`](docs/design.md) | The identity model, the three integration patterns, token settings and the decisions behind them |
+| [`docs/design.md`](docs/design.md) | The identity model, the three integration patterns, token settings, how the email claim is proven, and the decisions behind them |
 | [`docs/recovery.md`](docs/recovery.md) | Password reset by email and recovering a locked-out admin |
 | [`docs/verification.md`](docs/verification.md) | The checks that show each part is working |
 | [`files/recovery-flow.yaml`](files/recovery-flow.yaml) | The password-recovery flow, imported once through the web interface |
@@ -37,6 +38,7 @@ browser ─▶ Traefik (allow-list: internal networks only)
 
 - **The recovery flow is imported, not managed.** It is applied once and then lives in Authentik's database like the rest of the configuration, so it is backed up with the database rather than rebuilt from the repo.
 - **Forward-auth covers three tools.** The management applications that have their own login (the monitoring dashboard, the Git server's admin pages and the container manager) use OIDC or a local login instead.
+- **Verification is opt-in per user.** A user who hasn't followed the verification link reads as unverified to the apps that check, until they do.
 - **Internal-only is a network control.** Anyone already inside the allowed networks can reach the sign-in page. Group membership and the password are what stop them from there.
 
 ## Related
