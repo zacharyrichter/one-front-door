@@ -60,7 +60,50 @@ The third stage is why MFA is optional. It is a policy decision, not a gap: the 
 - **Exact redirect addresses.** No wildcards.
 - **Lifetimes.** Access tokens five minutes, authorization codes one minute, refresh tokens 30 days.
 - **Signing key.** A self-signed certificate pair that Authentik generates, used only to sign tokens for its own clients.
-- **Scopes.** The default openid, email, profile and offline-access scopes, plus small custom mappings where an app expects a particular claim.
+- **Scopes.** The default openid, email, profile and offline-access scopes, plus small custom mappings where an app expects a particular claim. Two apps get a verified-email mapping in place of the default email one (see [Proving the email claim](#proving-the-email-claim)).
+
+### Proving the email claim
+
+An OIDC app can read the `email_verified` claim and trust that the address belongs to the person signing in, for example when it matches an existing account by email. A provider that sends `true` for every user hands that trust to whatever address happens to be on the account. Here the claim is true only for an address the user has proved.
+
+**Users can't change their own address.** Changing email and changing username are both turned off in the system settings, and the stock policy on the user-settings form enforces it. An address changes only when an admin changes it.
+
+**A verification flow, opened once by each user while signed in:**
+
+| Order | Stage | Policy on the binding | What it does |
+|---|---|---|---|
+| 10 | Email stage | `set-pending-user` | The policy hands the signed-in user to the email stage. The stage mails a one-time link (valid 30 minutes, at most 5 sends in 5 minutes). It does not activate or change the account |
+| 20 | Login stage | `record-verified-email` | When the user comes back through the link, the policy checks the token belongs to them and saves the address it was sent to |
+
+```python
+# set-pending-user
+plan = request.context.get("flow_plan")
+user = request.http_request.user
+if plan and user.is_authenticated:
+    plan.context.setdefault("pending_user", user)
+return True
+
+# record-verified-email
+user = request.context.get("pending_user")
+token = request.context.get("is_restored")
+if user and user.pk and user.email and token and token.user_id == user.pk:
+    user.attributes["email_verified_address"] = user.email
+    user.save()
+return True
+```
+
+**The claim follows the address, not a flag.** The email scope mapping compares the stored address with the current one:
+
+```python
+email = request.user.email
+verified_address = request.user.attributes.get("email_verified_address")
+return {
+    "email": email,
+    "email_verified": bool(email) and verified_address == email,
+}
+```
+
+Storing the address instead of a yes/no flag means a later change of address turns the claim back to false by itself. There is no flag to forget to reset.
 
 ### Forward-auth in front of the management tools
 
@@ -74,7 +117,7 @@ Each application has policy bindings in "any" mode, so being in any listed group
 
 ## No alerts, on purpose
 
-The three default notification rules have no recipient, so Authentik sends nothing. Mail is configured for exactly one job, password reset. The update alert that once existed was retired along with its notification token.
+The three default notification rules have no recipient, so Authentik sends nothing. Mail is configured for two jobs: password reset and email verification. The update alert that once existed was retired along with its notification token.
 
 ## Backups
 

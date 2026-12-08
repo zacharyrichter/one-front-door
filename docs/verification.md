@@ -34,6 +34,16 @@ curl -s -o /dev/null -w '%{http_code}\n' https://auth.example.net/
 
 Sign out, choose "Forgot password?", enter a username and open the link from the message. The link should arrive within a minute, work once, and a second use should fail.
 
+## Email verification
+
+Signed in as a test user, open `https://auth.example.net/if/flow/verify-email/`, then click the link in the message. Then, from the shell:
+
+```bash
+sudo docker exec authentik-server ak shell -c \
+  "from authentik.core.models import User; [print(u.username, u.email, u.attributes.get('email_verified_address')) for u in User.objects.all()]"
+# the test user shows the same address twice; a user who hasn't verified shows None
+```
+
 ## Recovery link
 
 ```bash
